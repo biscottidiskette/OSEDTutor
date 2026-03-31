@@ -225,3 +225,44 @@ label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
   0%, 100% { opacity: 1; }
   50%       { opacity: 0; }
 }
+
+/* ── Markdown rendering ───────────────────────────────────────────────── */
+.markdown-body { color: var(--text); line-height: 1.7; }
+.markdown-body h1 { font-size: 1.6rem; margin: 24px 0 12px; }
+.markdown-body h2 { font-size: 1.3rem; margin: 20px 0 10px; }
+.markdown-body h3 { font-size: 1.1rem; margin: 16px 0 8px; }
+.markdown-body h4 { font-size: 1rem; margin: 14px 0 6px; color: var(--brown-light); }
+.markdown-body p  { margin: 0 0 12px; }
+.markdown-body ul,
+.markdown-body ol { padding-left: 20px; margin: 0 0 12px; }
+.markdown-body li { margin-bottom: 4px; }
+.markdown-body code {
+  font-family: monospace;
+  font-size: 0.85em;
+  background: var(--gray-200);
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--brown);
+}
+.markdown-body pre {
+  background: var(--brown);
+  color: var(--cream);
+  padding: 16px;
+  border-radius: var(--radius);
+  overflow-x: auto;
+  margin: 12px 0;
+}
+.markdown-body pre code {
+  background: none;
+  color: var(--cream);
+  padding: 0;
+  font-size: 0.85rem;
+  border-radius: 0;
+}
+.markdown-body strong { font-weight: 700; color: var(--brown); }
+.markdown-body blockquote {
+  border-left: 3px solid var(--amber);
+  margin: 12px 0;
+  padding: 4px 16px;
+  color: var(--text-muted);
+}

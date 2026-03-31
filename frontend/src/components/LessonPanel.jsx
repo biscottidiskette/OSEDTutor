@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
+import ReactMarkdown from 'react-markdown'
 import { getLessons, generateLesson } from '../api/lessons'
 import AssignmentPanel from './AssignmentPanel'
 
@@ -17,12 +18,12 @@ const STATUS_LABEL = {
 }
 
 export default function LessonPanel({ domain }) {
-  const [lessons, setLessons]               = useState([])
-  const [activeLesson, setActiveLesson]     = useState(null)
-  const [lessonContent, setLessonContent]   = useState('')
-  const [generating, setGenerating]         = useState(false)
-  const [loading, setLoading]               = useState(false)
-  const contentRef                          = useRef(null)
+  const [lessons, setLessons]             = useState([])
+  const [activeLesson, setActiveLesson]   = useState(null)
+  const [lessonContent, setLessonContent] = useState('')
+  const [generating, setGenerating]       = useState(false)
+  const [loading, setLoading]             = useState(false)
+  const contentRef                        = useRef(null)
 
   useEffect(() => {
     if (!domain) return
@@ -36,7 +37,6 @@ export default function LessonPanel({ domain }) {
       .finally(() => setLoading(false))
   }, [domain?.id])
 
-  // Auto-scroll lesson content as it streams
   useEffect(() => {
     if (contentRef.current) {
       contentRef.current.scrollTop = contentRef.current.scrollHeight
@@ -45,13 +45,13 @@ export default function LessonPanel({ domain }) {
 
   async function handleSelectLesson(lesson) {
     setActiveLesson(lesson)
+    setLessonContent('')
 
     if (lesson.content) {
       setLessonContent(lesson.content)
       return
     }
 
-    // No cache — generate
     await streamLesson(lesson.id, false)
   }
 
@@ -59,9 +59,9 @@ export default function LessonPanel({ domain }) {
     setGenerating(true)
     setLessonContent('')
     try {
-      const reader = await generateLesson(lessonId, force)
+      const reader  = await generateLesson(lessonId, force)
       const decoder = new TextDecoder()
-      let full = ''
+      let full      = ''
 
       while (true) {
         const { done, value } = await reader.read()
@@ -71,10 +71,11 @@ export default function LessonPanel({ domain }) {
         setLessonContent(prev => prev + chunk)
       }
 
-      // Update the lesson in the list with cached content
       setLessons(prev =>
         prev.map(l => l.id === lessonId ? { ...l, content: full } : l)
       )
+      // Update activeLesson so AssignmentPanel gets content flag
+      setActiveLesson(prev => prev ? { ...prev, content: full } : prev)
     } catch (err) {
       setLessonContent(`Error generating lesson: ${err.message}`)
     } finally {
@@ -87,21 +88,19 @@ export default function LessonPanel({ domain }) {
   return (
     <div style={{ display: 'flex', height: '100%' }}>
 
-      {/* Main area — lesson content + assignment stacked */}
+      {/* Main area */}
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         {!activeLesson ? (
           <div className="empty-state" style={{ margin: 'auto' }}>
             <div style={{ fontSize: '2rem', marginBottom: '12px' }}>📖</div>
             <h3>{domain.name}</h3>
-            <p style={{ marginTop: '8px' }}>
-              Select a lesson from the right panel to begin.
-            </p>
+            <p style={{ marginTop: '8px' }}>Select a lesson from the right panel to begin.</p>
           </div>
         ) : (
           <>
-            {/* Lesson header */}
+            {/* Header */}
             <div style={{
-              padding: '16px 24px',
+              padding: '14px 24px',
               borderBottom: '1px solid var(--gray-200)',
               background: 'var(--white)',
               display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -124,26 +123,24 @@ export default function LessonPanel({ domain }) {
               </button>
             </div>
 
-            {/* Lesson content — 2/3 height */}
+            {/* Lesson content — 2/3 */}
             <div
               ref={contentRef}
               style={{
                 flex: '0 0 65%',
                 overflowY: 'auto',
-                padding: '24px',
-                fontFamily: 'monospace',
-                fontSize: '0.88rem',
-                lineHeight: '1.7',
-                whiteSpace: 'pre-wrap',
+                padding: '24px 32px',
                 background: 'var(--cream)',
               }}
             >
               {generating && !lessonContent && (
-                <span style={{ color: 'var(--text-muted)' }}>
+                <span style={{ color: 'var(--text-muted)', fontFamily: 'monospace' }}>
                   Generating lesson...
                 </span>
               )}
-              {lessonContent}
+              <div className="markdown-body">
+                <ReactMarkdown>{lessonContent}</ReactMarkdown>
+              </div>
               {generating && (
                 <span style={{
                   display: 'inline-block', width: '8px', height: '14px',
@@ -153,8 +150,13 @@ export default function LessonPanel({ domain }) {
               )}
             </div>
 
-            {/* Assignment — 1/3 height */}
-            <div style={{ flex: '0 0 35%', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            {/* Assignment — 1/3 */}
+            <div style={{
+              flex: '0 0 35%',
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+            }}>
               <AssignmentPanel
                 lesson={activeLesson}
                 onGraded={(grade) => {
@@ -165,7 +167,7 @@ export default function LessonPanel({ domain }) {
                         : l
                     )
                   )
-                  setActiveLesson(prev => ({ ...prev, status: grade.status }))
+                  setActiveLesson(prev => prev ? { ...prev, status: grade.status } : prev)
                 }}
               />
             </div>
@@ -215,9 +217,11 @@ export default function LessonPanel({ domain }) {
               borderBottom: '1px solid var(--gray-200)',
             }}
           >
-            <div style={{ fontSize: '0.85rem', color: 'var(--text)',
+            <div style={{
+              fontSize: '0.85rem', color: 'var(--text)',
               fontWeight: activeLesson?.id === lesson.id ? 600 : 400,
-              marginBottom: '4px' }}>
+              marginBottom: '4px',
+            }}>
               {lesson.title}
             </div>
             <span className={STATUS_BADGE[lesson.status] ?? 'badge badge-todo'}>
