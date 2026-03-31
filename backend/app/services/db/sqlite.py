@@ -211,6 +211,16 @@ class SQLiteService(DatabaseService):
                 last_confidence INTEGER,
                 updated_at      DATETIME DEFAULT CURRENT_TIMESTAMP
             );
+                                       
+            CREATE TABLE IF NOT EXISTS assignment_submissions (
+                id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                lesson_id   INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+                answer      TEXT NOT NULL,
+                grade       REAL NOT NULL,
+                feedback    TEXT,
+                gaps        TEXT,
+                submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
         """)
         await self._conn.commit()
         await self._seed_domains()
