@@ -1,5 +1,21 @@
-import { useState } from 'react'
-import { submitAssignment } from '../api/assignments'
+import { useState, useEffect } from 'react'
+import { getAssignment, submitAssignment } from '../api/assignments'
+
+const TYPE_LABELS = {
+  script:    'Python Script',
+  commands:  'WinDbg / Shell Commands',
+  assembly:  'x86 Assembly',
+  analysis:  'Vulnerability Analysis',
+  rop_chain: 'ROP Chain',
+}
+
+const TYPE_PLACEHOLDERS = {
+  script:    'Write your Python script here...\n\nimport socket\n\nbuf = b"A" * 100\n...',
+  commands:  'List your commands in order:\n\n1. !mona modules\n2. ...',
+  assembly:  'Write your assembly here:\n\n; your shellcode\nxor eax, eax\n...',
+  analysis:  'Identify the vulnerability and exploitation path:\n\nVulnerable function: ...\nRoot cause: ...',
+  rop_chain: 'Write your ROP chain skeleton:\n\n# Gadget 1 — pop eax; ret\nrop += pack("<I", 0x...)\n...',
+}
 
 const STATUS_COLORS = {
   mastered:   'var(--success)',
@@ -8,10 +24,26 @@ const STATUS_COLORS = {
 }
 
 export default function AssignmentPanel({ lesson, onGraded }) {
-  const [answer,     setAnswer]     = useState('')
-  const [result,     setResult]     = useState(null)
-  const [submitting, setSubmitting] = useState(false)
-  const [error,      setError]      = useState(null)
+  const [assignment,  setAssignment]  = useState(null)
+  const [loading,     setLoading]     = useState(false)
+  const [answer,      setAnswer]      = useState('')
+  const [result,      setResult]      = useState(null)
+  const [submitting,  setSubmitting]  = useState(false)
+  const [error,       setError]       = useState(null)
+
+  useEffect(() => {
+    if (!lesson?.id || !lesson?.content) return
+    setAssignment(null)
+    setResult(null)
+    setAnswer('')
+    setError(null)
+    setLoading(true)
+
+    getAssignment(lesson.id)
+      .then(setAssignment)
+      .catch(err => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [lesson?.id])
 
   async function handleSubmit() {
     if (!answer.trim() || answer.trim().length < 10) return
@@ -29,6 +61,10 @@ export default function AssignmentPanel({ lesson, onGraded }) {
     }
   }
 
+  const typeLabel       = TYPE_LABELS[assignment?.assignment_type] ?? 'Assignment'
+  const placeholder     = TYPE_PLACEHOLDERS[assignment?.assignment_type] ?? 'Your answer...'
+  const assignmentText  = assignment?.assignment_prompt ?? ''
+
   return (
     <div style={{
       borderTop: '2px solid var(--gray-200)',
@@ -36,20 +72,29 @@ export default function AssignmentPanel({ lesson, onGraded }) {
       display: 'flex',
       flexDirection: 'column',
       height: '100%',
+      overflow: 'hidden',
     }}>
       {/* Panel header */}
       <div style={{
-        padding: '10px 24px',
+        padding: '8px 24px',
         borderBottom: '1px solid var(--gray-200)',
         display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+        flexShrink: 0,
       }}>
-        <h3 style={{ fontSize: '0.85rem', textTransform: 'uppercase',
-          letterSpacing: '1px', color: 'var(--text-muted)' }}>
-          Assignment
-        </h3>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <h3 style={{ fontSize: '0.75rem', textTransform: 'uppercase',
+            letterSpacing: '1px', color: 'var(--text-muted)' }}>
+            Assignment
+          </h3>
+          {assignment && (
+            <span className="badge badge-info" style={{ fontSize: '0.7rem' }}>
+              {typeLabel}
+            </span>
+          )}
+        </div>
         {result && (
           <span style={{
-            fontWeight: 700, fontSize: '0.9rem',
+            fontWeight: 700, fontSize: '0.85rem',
             color: STATUS_COLORS[result.status] ?? 'var(--text)',
           }}>
             {Math.round(result.grade * 100)}% — {result.status.toUpperCase()}
@@ -57,79 +102,106 @@ export default function AssignmentPanel({ lesson, onGraded }) {
         )}
       </div>
 
-      <div style={{ flex: 1, padding: '16px 24px', overflow: 'auto' }}>
-        {/* Result feedback */}
+      <div style={{
+        flex: 1, padding: '12px 24px',
+        overflow: 'auto', display: 'flex', flexDirection: 'column', gap: '10px',
+      }}>
+
+        {/* Assignment prompt */}
+        {loading && (
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            Generating assignment...
+          </p>
+        )}
+
+        {!loading && assignment && (
+          <div style={{
+            background: 'var(--amber-pale)',
+            border: '1.5px solid var(--amber)',
+            borderRadius: 'var(--radius)',
+            padding: '12px 14px',
+            fontSize: '0.88rem',
+            lineHeight: '1.6',
+          }}>
+            <span style={{
+              fontSize: '0.7rem', fontWeight: 700,
+              textTransform: 'uppercase', letterSpacing: '1px',
+              color: 'var(--amber)', display: 'block', marginBottom: '4px',
+            }}>
+              Task
+            </span>
+            {assignmentText}
+          </div>
+        )}
+
+        {/* Grade result */}
         {result && (
           <div style={{
             background: 'var(--gray-100)',
             border: `1.5px solid ${STATUS_COLORS[result.status] ?? 'var(--gray-200)'}`,
             borderRadius: 'var(--radius)',
-            padding: '14px 16px',
-            marginBottom: '16px',
+            padding: '12px 14px',
+            fontSize: '0.88rem',
           }}>
-            <p style={{ fontSize: '0.9rem', marginBottom: '8px' }}>
-              {result.feedback}
-            </p>
+            <p style={{ marginBottom: '6px' }}>{result.feedback}</p>
             {result.gaps.length > 0 && (
               <>
-                <p style={{ fontSize: '0.8rem', fontWeight: 600,
-                  color: 'var(--text-muted)', marginBottom: '4px' }}>
-                  Knowledge gaps:
+                <p style={{ fontSize: '0.75rem', fontWeight: 700,
+                  color: 'var(--text-muted)', marginBottom: '4px',
+                  textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Gaps
                 </p>
-                <ul style={{ paddingLeft: '16px', fontSize: '0.85rem' }}>
+                <ul style={{ paddingLeft: '16px', fontSize: '0.82rem' }}>
                   {result.gaps.map((gap, i) => (
                     <li key={i} style={{ marginBottom: '2px' }}>{gap}</li>
                   ))}
                 </ul>
               </>
             )}
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)',
-              marginTop: '10px' }}>
+            <p style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '8px' }}>
               Next review in {result.interval_days} day{result.interval_days !== 1 ? 's' : ''}
             </p>
           </div>
         )}
 
         {error && (
-          <p style={{ color: 'var(--danger)', fontSize: '0.85rem',
-            marginBottom: '12px' }}>
-            {error}
-          </p>
+          <p style={{ color: 'var(--danger)', fontSize: '0.85rem' }}>{error}</p>
         )}
 
         {/* Answer input */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <label htmlFor="assignment-answer">
-            Write your answer — explain the concept in your own words.
-            The more technical detail, the better your grade.
-          </label>
-          <textarea
-            id="assignment-answer"
-            className="input"
-            style={{ minHeight: '100px', fontFamily: 'inherit', fontSize: '0.9rem' }}
-            placeholder="Explain the concept, include technical details, assembly snippets, or steps as relevant..."
-            value={answer}
-            onChange={e => setAnswer(e.target.value)}
-            disabled={submitting}
-          />
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-            {result && (
+        {!loading && assignment && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
+            <textarea
+              className="input"
+              style={{
+                flex: 1, minHeight: '80px',
+                fontFamily: 'monospace', fontSize: '0.82rem',
+                lineHeight: '1.5', resize: 'none',
+              }}
+              placeholder={placeholder}
+              value={answer}
+              onChange={e => setAnswer(e.target.value)}
+              disabled={submitting}
+            />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              {result && (
+                <button
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => { setResult(null); setAnswer('') }}
+                >
+                  Try Again
+                </button>
+              )}
               <button
-                className="btn btn-secondary btn-sm"
-                onClick={() => { setResult(null); setAnswer('') }}
+                className="btn btn-primary btn-sm"
+                onClick={handleSubmit}
+                disabled={submitting || answer.trim().length < 10 || !assignment}
               >
-                Try Again
+                {submitting ? 'Grading...' : 'Submit'}
               </button>
-            )}
-            <button
-              className="btn btn-primary btn-sm"
-              onClick={handleSubmit}
-              disabled={submitting || answer.trim().length < 10}
-            >
-              {submitting ? 'Grading...' : 'Submit Answer'}
-            </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   )

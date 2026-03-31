@@ -220,3 +220,8 @@ label { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
 /* ── Empty state ──────────────────────────────────────────────────────── */
 .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); }
 .empty-state h3 { color: var(--brown); margin-bottom: 8px; }
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
