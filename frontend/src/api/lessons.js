@@ -19,6 +19,5 @@ export async function generateLesson(lessonId, forceRegenerate = false) {
     body: JSON.stringify({ force_regenerate: forceRegenerate }),
   })
   if (!res.ok) throw new Error('Failed to generate lesson')
-  // Returns a ReadableStream for streaming
   return res.body.getReader()
 }

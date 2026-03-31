@@ -32,7 +32,7 @@ export default function AssignmentPanel({ lesson, onGraded }) {
   const [error,       setError]       = useState(null)
 
   useEffect(() => {
-    if (!lesson?.id || !lesson?.content) return
+    if (!lesson?.id) return    
     setAssignment(null)
     setResult(null)
     setAnswer('')

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
-import { getLessons, generateLesson } from '../api/lessons'
+import { getLessons, getLesson, generateLesson } from '../api/lessons'
 import AssignmentPanel from './AssignmentPanel'
 
 const STATUS_BADGE = {
@@ -44,15 +44,18 @@ export default function LessonPanel({ domain }) {
   }, [lessonContent])
 
   async function handleSelectLesson(lesson) {
-    setActiveLesson(lesson)
+    // Always eager-fetch the full lesson record so content,
+    // assignment_type and assignment_prompt are all populated
+    const full = await getLesson(lesson.id)
+    setActiveLesson(full)
     setLessonContent('')
 
-    if (lesson.content) {
-      setLessonContent(lesson.content)
+    if (full.content) {
+      setLessonContent(full.content)
       return
     }
 
-    await streamLesson(lesson.id, false)
+    await streamLesson(full.id, false)
   }
 
   async function streamLesson(lessonId, force) {
@@ -74,7 +77,6 @@ export default function LessonPanel({ domain }) {
       setLessons(prev =>
         prev.map(l => l.id === lessonId ? { ...l, content: full } : l)
       )
-      // Update activeLesson so AssignmentPanel gets content flag
       setActiveLesson(prev => prev ? { ...prev, content: full } : prev)
     } catch (err) {
       setLessonContent(`Error generating lesson: ${err.message}`)
