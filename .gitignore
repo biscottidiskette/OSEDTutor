@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+backend/.venv/
+backend/venv/
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Environment variables — NEVER commit these
+.env
+.env.*
+!.env.example
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+*.log
+npm-debug.log*
+
+# VSCode
+.vscode/settings.json
+.vscode/launch.json
+# but keep shared extensions config
+!.vscode/extensions.json
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Ollama model cache (huge)
+~/.ollama/
+
+# PDF uploads (user content, not source)
+backend/uploads/
+backend/cache/
