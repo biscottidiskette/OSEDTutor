@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import Dashboard from './components/Dashboard'
+import LessonPanel from './components/LessonPanel'
 import { getDomains } from './api/domains'
 
 export default function App() {
@@ -22,7 +23,7 @@ export default function App() {
   }
 
   function handleSelect(domain) {
-    setActiveDomain(domain.id === activeDomain ? null : domain.id)
+    setActiveDomain(prev => prev?.id === domain.id ? null : domain)
   }
 
   return (
@@ -31,15 +32,23 @@ export default function App() {
       <div className="app-body">
         <Sidebar
           domains={domains}
-          activeDomainId={activeDomain}
+          activeDomainId={activeDomain?.id}
           onSelect={handleSelect}
           onDomainCreated={handleDomainCreated}
         />
-        <main className="main-content">
-          {loading && <p className="text-muted">Loading...</p>}
-          {error   && <p style={{ color: 'var(--danger)' }}>API error: {error}</p>}
-          {!loading && !error && (
-            <Dashboard domains={domains} activeDomainId={activeDomain} />
+        <main className="main-content" style={{
+          padding: activeDomain ? '0' : '32px',
+          overflow: activeDomain ? 'hidden' : 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+        }}>
+          {loading && <p className="text-muted" style={{ padding: '32px' }}>Loading...</p>}
+          {error   && <p style={{ color: 'var(--danger)', padding: '32px' }}>API error: {error}</p>}
+          {!loading && !error && !activeDomain && (
+            <Dashboard domains={domains} />
+          )}
+          {!loading && !error && activeDomain && (
+            <LessonPanel domain={activeDomain} />
           )}
         </main>
       </div>

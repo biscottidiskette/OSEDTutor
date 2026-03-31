@@ -1,0 +1,231 @@
+import { useState, useEffect, useRef } from 'react'
+import { getLessons, generateLesson } from '../api/lessons'
+import AssignmentPanel from './AssignmentPanel'
+
+const STATUS_BADGE = {
+  todo:       'badge badge-todo',
+  inprogress: 'badge badge-inprogress',
+  struggling: 'badge badge-struggling',
+  mastered:   'badge badge-mastered',
+}
+
+const STATUS_LABEL = {
+  todo:       'To Do',
+  inprogress: 'In Progress',
+  struggling: 'Struggling',
+  mastered:   'Mastered',
+}
+
+export default function LessonPanel({ domain }) {
+  const [lessons, setLessons]               = useState([])
+  const [activeLesson, setActiveLesson]     = useState(null)
+  const [lessonContent, setLessonContent]   = useState('')
+  const [generating, setGenerating]         = useState(false)
+  const [loading, setLoading]               = useState(false)
+  const contentRef                          = useRef(null)
+
+  useEffect(() => {
+    if (!domain) return
+    setLoading(true)
+    getLessons(domain.id)
+      .then(data => {
+        setLessons(data)
+        setActiveLesson(null)
+        setLessonContent('')
+      })
+      .finally(() => setLoading(false))
+  }, [domain?.id])
+
+  // Auto-scroll lesson content as it streams
+  useEffect(() => {
+    if (contentRef.current) {
+      contentRef.current.scrollTop = contentRef.current.scrollHeight
+    }
+  }, [lessonContent])
+
+  async function handleSelectLesson(lesson) {
+    setActiveLesson(lesson)
+
+    if (lesson.content) {
+      setLessonContent(lesson.content)
+      return
+    }
+
+    // No cache — generate
+    await streamLesson(lesson.id, false)
+  }
+
+  async function streamLesson(lessonId, force) {
+    setGenerating(true)
+    setLessonContent('')
+    try {
+      const reader = await generateLesson(lessonId, force)
+      const decoder = new TextDecoder()
+      let full = ''
+
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        const chunk = decoder.decode(value, { stream: true })
+        full += chunk
+        setLessonContent(prev => prev + chunk)
+      }
+
+      // Update the lesson in the list with cached content
+      setLessons(prev =>
+        prev.map(l => l.id === lessonId ? { ...l, content: full } : l)
+      )
+    } catch (err) {
+      setLessonContent(`Error generating lesson: ${err.message}`)
+    } finally {
+      setGenerating(false)
+    }
+  }
+
+  if (!domain) return null
+
+  return (
+    <div style={{ display: 'flex', height: '100%' }}>
+
+      {/* Main area — lesson content + assignment stacked */}
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+        {!activeLesson ? (
+          <div className="empty-state" style={{ margin: 'auto' }}>
+            <div style={{ fontSize: '2rem', marginBottom: '12px' }}>📖</div>
+            <h3>{domain.name}</h3>
+            <p style={{ marginTop: '8px' }}>
+              Select a lesson from the right panel to begin.
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Lesson header */}
+            <div style={{
+              padding: '16px 24px',
+              borderBottom: '1px solid var(--gray-200)',
+              background: 'var(--white)',
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              flexShrink: 0,
+            }}>
+              <div>
+                <h2 style={{ fontSize: '1.1rem', marginBottom: '2px' }}>
+                  {activeLesson.title}
+                </h2>
+                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  {domain.name}
+                </span>
+              </div>
+              <button
+                className="btn btn-secondary btn-sm"
+                onClick={() => streamLesson(activeLesson.id, true)}
+                disabled={generating}
+              >
+                {generating ? 'Generating...' : '↺ Regenerate'}
+              </button>
+            </div>
+
+            {/* Lesson content — 2/3 height */}
+            <div
+              ref={contentRef}
+              style={{
+                flex: '0 0 65%',
+                overflowY: 'auto',
+                padding: '24px',
+                fontFamily: 'monospace',
+                fontSize: '0.88rem',
+                lineHeight: '1.7',
+                whiteSpace: 'pre-wrap',
+                background: 'var(--cream)',
+              }}
+            >
+              {generating && !lessonContent && (
+                <span style={{ color: 'var(--text-muted)' }}>
+                  Generating lesson...
+                </span>
+              )}
+              {lessonContent}
+              {generating && (
+                <span style={{
+                  display: 'inline-block', width: '8px', height: '14px',
+                  background: 'var(--amber)', marginLeft: '2px',
+                  animation: 'blink 1s step-end infinite',
+                }}/>
+              )}
+            </div>
+
+            {/* Assignment — 1/3 height */}
+            <div style={{ flex: '0 0 35%', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              <AssignmentPanel
+                lesson={activeLesson}
+                onGraded={(grade) => {
+                  setLessons(prev =>
+                    prev.map(l =>
+                      l.id === activeLesson.id
+                        ? { ...l, status: grade.status }
+                        : l
+                    )
+                  )
+                  setActiveLesson(prev => ({ ...prev, status: grade.status }))
+                }}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Right panel — lesson list */}
+      <div style={{
+        width: '260px', minWidth: '260px',
+        borderLeft: '1px solid var(--gray-200)',
+        background: 'var(--gray-100)',
+        display: 'flex', flexDirection: 'column',
+        overflowY: 'auto',
+      }}>
+        <div style={{
+          padding: '12px 16px',
+          borderBottom: '1px solid var(--gray-200)',
+          background: 'var(--white)',
+          flexShrink: 0,
+        }}>
+          <h3 style={{ fontSize: '0.8rem', textTransform: 'uppercase',
+            letterSpacing: '1px', color: 'var(--text-muted)' }}>
+            Lessons
+          </h3>
+        </div>
+
+        {loading && (
+          <p style={{ padding: '16px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
+            Loading...
+          </p>
+        )}
+
+        {lessons.map(lesson => (
+          <div
+            key={lesson.id}
+            onClick={() => handleSelectLesson(lesson)}
+            style={{
+              padding: '10px 14px',
+              cursor: 'pointer',
+              borderLeft: `3px solid ${
+                activeLesson?.id === lesson.id ? 'var(--amber)' : 'transparent'
+              }`,
+              background: activeLesson?.id === lesson.id
+                ? 'var(--amber-pale)' : 'transparent',
+              transition: 'var(--transition)',
+              borderBottom: '1px solid var(--gray-200)',
+            }}
+          >
+            <div style={{ fontSize: '0.85rem', color: 'var(--text)',
+              fontWeight: activeLesson?.id === lesson.id ? 600 : 400,
+              marginBottom: '4px' }}>
+              {lesson.title}
+            </div>
+            <span className={STATUS_BADGE[lesson.status] ?? 'badge badge-todo'}>
+              {STATUS_LABEL[lesson.status] ?? lesson.status}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

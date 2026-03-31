@@ -6,23 +6,97 @@ from app.services.db.base import DatabaseService
 from app.services.llm.base import LLMService
 from app.services.srs import compute_next
 from app.prompts.grader import GRADER_SYSTEM_PROMPT, build_grader_prompt
+from app.prompts.assignment import ASSIGNMENT_SYSTEM_PROMPT, build_assignment_prompt
 from app.models.lesson import GradeResponse
 
 
-def _parse_grade_response(raw: str) -> dict:
+def _parse_json_response(raw: str) -> dict:
     """
     Robustly parse JSON from LLM response.
-    Local models sometimes wrap JSON in markdown fences.
+    Local and remote models sometimes wrap JSON in markdown fences.
     """
-    # Strip markdown code fences if present
     cleaned = re.sub(r"```(?:json)?", "", raw).strip()
-
-    # Find the first { ... } block
-    match = re.search(r"\{.*\}", cleaned, re.DOTALL)
+    match   = re.search(r"\{.*\}", cleaned, re.DOTALL)
     if not match:
-        raise ValueError(f"No JSON object found in grader response: {raw[:200]}")
-
+        raise ValueError(f"No JSON object found in response: {raw[:200]}")
     return json.loads(match.group())
+
+
+async def generate_assignment(
+    lesson_id: int,
+    db:        DatabaseService,
+    llm:       LLMService,
+) -> dict:
+    """
+    Generate a practical assignment for a lesson and cache it.
+    Returns the assignment type and prompt.
+    """
+    row = await db.fetchone("""
+        SELECT l.id, l.title, l.content, l.assignment_type, l.assignment_prompt,
+               d.name as domain_name
+        FROM lessons l
+        JOIN domains d ON d.id = l.domain_id
+        WHERE l.id = ?
+    """, (lesson_id,))
+
+    if not row:
+        raise HTTPException(status_code=404, detail="Lesson not found")
+
+    if not row["content"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Generate the lesson content first before creating an assignment."
+        )
+
+    # Serve from cache
+    if row["assignment_prompt"] and row["assignment_type"]:
+        return {
+            "assignment_type":   row["assignment_type"],
+            "assignment_prompt": row["assignment_prompt"],
+        }
+
+    # Generate via LLM
+    user_prompt = build_assignment_prompt(
+        domain_name    = row["domain_name"],
+        lesson_title   = row["title"],
+        lesson_content = row["content"],
+    )
+
+    raw = await llm.complete(ASSIGNMENT_SYSTEM_PROMPT, user_prompt)
+
+    try:
+        parsed            = _parse_json_response(raw)
+        assignment_type   = str(parsed["type"])
+        assignment_prompt = str(parsed["prompt"])
+        expected_elements = list(parsed.get("expected_elements", []))
+    except (ValueError, KeyError, json.JSONDecodeError) as e:
+        raise HTTPException(
+            status_code=502,
+            detail=f"Assignment generator returned unparseable response: {e}"
+        )
+
+    # Cache it
+    await db.execute("""
+        UPDATE lessons
+        SET assignment_type = ?, assignment_prompt = ?
+        WHERE id = ?
+    """, (assignment_type, assignment_prompt, lesson_id))
+
+    # Store expected_elements in a separate pass for grader use
+    # We embed them in the prompt for now — could be a separate column later
+    full_prompt_with_elements = json.dumps({
+        "prompt":            assignment_prompt,
+        "expected_elements": expected_elements,
+    })
+    await db.execute("""
+        UPDATE lessons SET assignment_prompt = ? WHERE id = ?
+    """, (full_prompt_with_elements, lesson_id))
+
+    return {
+        "assignment_type":   assignment_type,
+        "assignment_prompt": assignment_prompt,
+        "expected_elements": expected_elements,
+    }
 
 
 async def submit_assignment(
@@ -32,9 +106,8 @@ async def submit_assignment(
     grader:    LLMService,
 ) -> GradeResponse:
 
-    # Fetch lesson + domain info
     row = await db.fetchone("""
-        SELECT l.id, l.title, l.content, l.domain_id,
+        SELECT l.id, l.title, l.content, l.assignment_type, l.assignment_prompt,
                d.name as domain_name,
                ls.interval_days, ls.ease_factor, ls.review_count
         FROM lessons l
@@ -47,23 +120,38 @@ async def submit_assignment(
         raise HTTPException(status_code=404, detail="Lesson not found")
 
     if not row["content"]:
+        raise HTTPException(status_code=400, detail="Lesson not generated yet.")
+
+    if not row["assignment_prompt"]:
         raise HTTPException(
             status_code=400,
-            detail="Lesson has not been generated yet. Generate it first."
+            detail="Assignment not generated yet. Load the lesson first."
         )
 
-    # Grade with local LLM
-    prompt = build_grader_prompt(
-        domain_name    = row["domain_name"],
-        lesson_title   = row["title"],
-        lesson_content = row["content"],
-        student_answer = answer,
+    # Parse stored assignment JSON
+    try:
+        assignment_data    = json.loads(row["assignment_prompt"])
+        assignment_prompt  = assignment_data["prompt"]
+        expected_elements  = assignment_data.get("expected_elements", [])
+    except (json.JSONDecodeError, KeyError):
+        # Fallback if stored as plain string (legacy)
+        assignment_prompt  = row["assignment_prompt"]
+        expected_elements  = []
+
+    grader_prompt = build_grader_prompt(
+        domain_name        = row["domain_name"],
+        lesson_title       = row["title"],
+        lesson_content     = row["content"],
+        assignment_type    = row["assignment_type"] or "script",
+        assignment_prompt  = assignment_prompt,
+        expected_elements  = expected_elements,
+        student_answer     = answer,
     )
 
-    raw_response = await grader.complete(GRADER_SYSTEM_PROMPT, prompt)
+    raw_response = await grader.complete(GRADER_SYSTEM_PROMPT, grader_prompt)
 
     try:
-        parsed = _parse_grade_response(raw_response)
+        parsed   = _parse_json_response(raw_response)
         grade    = float(parsed["grade"])
         feedback = str(parsed["feedback"])
         gaps     = list(parsed.get("gaps", []))
@@ -73,7 +161,6 @@ async def submit_assignment(
             detail=f"Grader returned unparseable response: {e}"
         )
 
-    # Compute next SRS interval
     srs = compute_next(
         grade            = grade,
         current_interval = row["interval_days"] or 1.0,
@@ -81,7 +168,6 @@ async def submit_assignment(
         review_count     = row["review_count"]  or 0,
     )
 
-    # Persist grade + new SRS state
     await db.execute("""
         INSERT INTO assignment_submissions
             (lesson_id, answer, grade, feedback, gaps)
@@ -119,7 +205,6 @@ async def submit_assignment(
 
 
 async def get_due_lessons(db: DatabaseService) -> list[dict]:
-    """Return all lessons currently due for review."""
     now = datetime.now(timezone.utc).isoformat()
     return await db.fetchall("""
         SELECT l.id, l.title, l.domain_id, d.name as domain_name,

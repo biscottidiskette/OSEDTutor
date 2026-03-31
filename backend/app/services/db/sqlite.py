@@ -190,13 +190,15 @@ class SQLiteService(DatabaseService):
             );
 
             CREATE TABLE IF NOT EXISTS lessons (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                domain_id   INTEGER NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
-                title       TEXT NOT NULL,
-                content     TEXT,
-                cached_at   DATETIME,
-                sort_order  INTEGER DEFAULT 0,
-                created_at  DATETIME DEFAULT CURRENT_TIMESTAMP
+                id               INTEGER PRIMARY KEY AUTOINCREMENT,
+                domain_id        INTEGER NOT NULL REFERENCES domains(id) ON DELETE CASCADE,
+                title            TEXT NOT NULL,
+                content          TEXT,
+                cached_at        DATETIME,
+                assignment_type  TEXT,
+                assignment_prompt TEXT,
+                sort_order       INTEGER DEFAULT 0,
+                created_at       DATETIME DEFAULT CURRENT_TIMESTAMP
             );
 
             CREATE TABLE IF NOT EXISTS lesson_status (
