@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from dotenv import load_dotenv
@@ -5,11 +6,24 @@ import os
 
 load_dotenv()
 
-from app.api import health
+from app.services.db.factory import get_db_service
+from app.api import health, domains
+
+db = get_db_service()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await db.connect()
+    app.state.db = db
+    yield
+    await db.disconnect()
+
 
 app = FastAPI(
     title="OSED Tutor API",
     version=os.getenv("APP_VERSION", "0.1.0"),
+    lifespan=lifespan,
 )
 
 app.add_middleware(
@@ -21,3 +35,4 @@ app.add_middleware(
 )
 
 app.include_router(health.router, prefix="/api")
+app.include_router(domains.router, prefix="/api")
