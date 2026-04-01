@@ -28,7 +28,7 @@ export default function App() {
 
   return (
     <>
-      <Navbar />
+      <Navbar onHome={() => setActiveDomain(null)} />
       <div className="app-body">
         <Sidebar
           domains={domains}
