@@ -32,7 +32,7 @@ export default function AssignmentPanel({ lesson, onGraded }) {
   const [error,       setError]       = useState(null)
 
   useEffect(() => {
-    if (!lesson?.id) return    
+    if (!lesson?.id) return
     setAssignment(null)
     setResult(null)
     setAnswer('')
@@ -43,7 +43,7 @@ export default function AssignmentPanel({ lesson, onGraded }) {
       .then(setAssignment)
       .catch(err => setError(err.message))
       .finally(() => setLoading(false))
-  }, [lesson?.id])
+  }, [lesson?.id, lesson?.content])
 
   async function handleSubmit() {
     if (!answer.trim() || answer.trim().length < 10) return
