@@ -67,7 +67,6 @@ export default function AssignmentPanel({ lesson, onGraded }) {
 
   return (
     <div style={{
-      borderTop: '2px solid var(--gray-200)',
       background: 'var(--white)',
       display: 'flex',
       flexDirection: 'column',

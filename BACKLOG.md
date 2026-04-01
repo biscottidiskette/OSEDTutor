@@ -14,21 +14,21 @@
 - [x] BACKLOG.md + README stub
 
 ## Milestone 1 — Health check (first feat: commit)
-- [ ] GET /api/health endpoint
-- [ ] Frontend pings health on load and shows status
+- [x] GET /api/health endpoint
+- [x] Frontend pings health on load and shows status
 
 ## Milestone 2 — Domain management
-- [ ] DB schema: domains, lessons, lesson_status
-- [ ] GET /api/domains — list all domains
-- [ ] POST /api/domains — create domain
-- [ ] Left nav renders domain list from API
+- [x] DB schema: domains, lessons, lesson_status
+- [x] GET /api/domains — list all domains
+- [x] POST /api/domains — create domain
+- [x] Left nav renders domain list from API
 
 ## Milestone 3 — Lesson generation (Groq)
-- [ ] Abstract LLM service interface
-- [ ] Groq implementation
-- [ ] POST /api/domains/{id}/lessons/generate
-- [ ] Lesson content displayed in main panel (streamed)
-- [ ] Lesson cache (SQLite, overwritable)
+- [x] Abstract LLM service interface
+- [x] Groq implementation
+- [x] POST /api/domains/{id}/lessons/generate
+- [x] Lesson content displayed in main panel (streamed)
+- [x] Lesson cache (SQLite, overwritable)
 
 ## Milestone 4 — Assignment + spaced repetition
 - [ ] Assignment submission endpoint
