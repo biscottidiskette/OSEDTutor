@@ -7,7 +7,7 @@ import os
 load_dotenv()
 
 from app.services.db.factory import get_db_service
-from app.api import health, domains, lessons, assignments
+from app.api import health, domains, lessons, assignments, chat
 
 db = get_db_service()
 
@@ -34,7 +34,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(health.router,       prefix="/api")
-app.include_router(domains.router,      prefix="/api")
-app.include_router(lessons.router,      prefix="/api")
-app.include_router(assignments.router,  prefix="/api")
+app.include_router(health.router,      prefix="/api")
+app.include_router(domains.router,     prefix="/api")
+app.include_router(lessons.router,     prefix="/api")
+app.include_router(assignments.router, prefix="/api")
+app.include_router(chat.router,        prefix="/api")

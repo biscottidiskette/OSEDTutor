@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { getLessons, getLesson, generateLesson } from '../api/lessons'
 import AssignmentPanel from './AssignmentPanel'
+import ChatPanel from './ChatPanel'
 
 const STATUS_BADGE = {
   todo:       'badge badge-todo',
@@ -82,66 +83,94 @@ export default function LessonPanel({ domain }) {
   if (!domain) return null
 
   // Right panel — lesson list (shared between both states)
-  const lessonList = (
-    <div style={{
-      width: '220px',
-      flexShrink: 0,
-      borderLeft: '1px solid var(--gray-200)',
-      background: 'var(--gray-100)',
-      display: 'flex',
-      flexDirection: 'column',
-      overflowY: 'auto',
-    }}>
+  const lessonListItems = (
+    <>
       <div style={{
-        padding: '10px 14px',
+        padding:      '10px 14px',
         borderBottom: '1px solid var(--gray-200)',
-        background: 'var(--white)',
-        flexShrink: 0,
+        background:   'var(--white)',
+        flexShrink:   0,
       }}>
         <h3 style={{
-          fontSize: '0.75rem', textTransform: 'uppercase',
-          letterSpacing: '1px', color: 'var(--text-muted)',
+          fontSize:      '0.75rem',
+          textTransform: 'uppercase',
+          letterSpacing: '1px',
+          color:         'var(--text-muted)',
         }}>
           Lessons
         </h3>
       </div>
 
-      {loading && (
-        <p style={{ padding: '14px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
-          Loading...
-        </p>
-      )}
-
-      {lessons.map(lesson => (
-        <div
-          key={lesson.id}
-          onClick={() => handleSelectLesson(lesson)}
-          style={{
-            padding: '9px 12px',
-            cursor: 'pointer',
-            borderLeft: `3px solid ${
-              activeLesson?.id === lesson.id ? 'var(--amber)' : 'transparent'
-            }`,
-            background: activeLesson?.id === lesson.id
-              ? 'var(--amber-pale)' : 'transparent',
-            transition: 'var(--transition)',
-            borderBottom: '1px solid var(--gray-200)',
-          }}
-        >
-          <div style={{
-            fontSize: '0.82rem',
-            color: 'var(--text)',
-            fontWeight: activeLesson?.id === lesson.id ? 600 : 400,
-            marginBottom: '4px',
-            lineHeight: '1.3',
-          }}>
-            {lesson.title}
+      <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
+        {loading && (
+          <p style={{ padding: '14px', color: 'var(--text-muted)', fontSize: '0.82rem' }}>
+            Loading...
+          </p>
+        )}
+        {lessons.map(lesson => (
+          <div
+            key={lesson.id}
+            onClick={() => handleSelectLesson(lesson)}
+            style={{
+              padding:    '9px 12px',
+              cursor:     'pointer',
+              borderLeft: `3px solid ${
+                activeLesson?.id === lesson.id ? 'var(--amber)' : 'transparent'
+              }`,
+              background: activeLesson?.id === lesson.id
+                ? 'var(--amber-pale)' : 'transparent',
+              transition:   'var(--transition)',
+              borderBottom: '1px solid var(--gray-200)',
+            }}
+          >
+            <div style={{
+              fontSize:   '0.82rem',
+              color:      'var(--text)',
+              fontWeight: activeLesson?.id === lesson.id ? 600 : 400,
+              marginBottom: '4px',
+              lineHeight: '1.3',
+            }}>
+              {lesson.title}
+            </div>
+            <span className={STATUS_BADGE[lesson.status] ?? 'badge badge-todo'}>
+              {STATUS_LABEL[lesson.status] ?? lesson.status}
+            </span>
           </div>
-          <span className={STATUS_BADGE[lesson.status] ?? 'badge badge-todo'}>
-            {STATUS_LABEL[lesson.status] ?? lesson.status}
-          </span>
-        </div>
-      ))}
+        ))}
+      </div>
+    </>
+  )
+
+  const rightPanel = (
+    <div style={{
+      width:      '240px',
+      flexShrink: 0,
+      borderLeft: '1px solid var(--gray-200)',
+      display:    'flex',
+      flexDirection: 'column',
+      overflow:   'hidden',
+    }}>
+      {/* Top half — lesson list */}
+      <div style={{
+        flex:      1,
+        display:   'flex',
+        flexDirection: 'column',
+        minHeight: 0,
+        borderBottom: '2px solid var(--gray-200)',
+        background: 'var(--gray-100)',
+      }}>
+        {lessonListItems}
+      </div>
+
+      {/* Bottom half — chat */}
+      <div style={{
+        flex:    1,
+        minHeight: 0,
+        display: 'flex',
+        flexDirection: 'column',
+      }}>
+        <ChatPanel lesson={activeLesson} />
+      </div>
     </div>
   )
 
@@ -159,7 +188,7 @@ export default function LessonPanel({ domain }) {
             <p style={{ marginTop: '8px' }}>Select a lesson from the right panel to begin.</p>
           </div>
         </div>
-        {lessonList}
+        {rightPanel}
       </div>
     )
   }
@@ -248,7 +277,7 @@ export default function LessonPanel({ domain }) {
       </div>
 
       {/* Right: lesson list */}
-      {lessonList}
+      {rightPanel}
     </div>
   )
 }

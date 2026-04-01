@@ -223,6 +223,20 @@ class SQLiteService(DatabaseService):
                 gaps        TEXT,
                 submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP
             );
+                                       
+            CREATE TABLE IF NOT EXISTS chat_sessions (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                lesson_id  INTEGER NOT NULL UNIQUE REFERENCES lessons(id) ON DELETE CASCADE,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
+
+            CREATE TABLE IF NOT EXISTS chat_messages (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id INTEGER NOT NULL REFERENCES chat_sessions(id) ON DELETE CASCADE,
+                role       TEXT NOT NULL CHECK(role IN ('user', 'assistant')),
+                content    TEXT NOT NULL,
+                created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            );
         """)
         await self._conn.commit()
         await self._seed_domains()

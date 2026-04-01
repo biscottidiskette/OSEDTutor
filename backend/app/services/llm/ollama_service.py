@@ -51,3 +51,27 @@ class OllamaService(LLMService):
                         token = chunk.get("message", {}).get("content", "")
                         if token:
                             yield token
+
+    async def stream_with_history(
+        self,
+        system:   str,
+        messages: list[dict],
+    ) -> AsyncIterator[str]:
+        payload = {
+            "model":    self.model,
+            "stream":   True,
+            "messages": [{"role": "system", "content": system}] + messages,
+        }
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            async with client.stream(
+                "POST",
+                f"{self.base_url}/api/chat",
+                json=payload,
+            ) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if line.strip():
+                        chunk = json.loads(line)
+                        token = chunk.get("message", {}).get("content", "")
+                        if token:
+                            yield token
