@@ -16,7 +16,19 @@ def db(request: Request):
 
 @router.get("/lessons/{lesson_id}/assignment")
 async def get_assignment(lesson_id: int, request: Request):
-    return await generate_assignment(lesson_id, db(request), llm)
+    result = await generate_assignment(lesson_id, db(request), llm)
+    # If assignment_prompt is stored as JSON, parse and return clean fields
+    import json, re
+    prompt_raw = result.get("assignment_prompt", "")
+    try:
+        parsed = json.loads(prompt_raw)
+        return {
+            "assignment_type":   result.get("assignment_type"),
+            "assignment_prompt": parsed.get("prompt", prompt_raw),
+            "expected_elements": parsed.get("expected_elements", []),
+        }
+    except (json.JSONDecodeError, TypeError):
+        return result
 
 
 @router.post("/lessons/{lesson_id}/submit")

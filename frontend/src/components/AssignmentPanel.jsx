@@ -71,8 +71,6 @@ export default function AssignmentPanel({ lesson, onGraded }) {
       background: 'var(--white)',
       display: 'flex',
       flexDirection: 'column',
-      height: '100%',
-      overflowY: 'auto',
     }}>
       {/* Panel header */}
       <div style={{

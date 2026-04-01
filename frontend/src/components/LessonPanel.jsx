@@ -88,10 +88,10 @@ export default function LessonPanel({ domain }) {
   if (!domain) return null
 
   return (
-    <div style={{ display: 'flex', height: '100%' }}>
+    <div style={{ display: 'flex', height: '100%', overflow: 'hidden' }}>
 
       {/* Main area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, overflow: 'hidden' }}>
         {!activeLesson ? (
           <div className="empty-state" style={{ margin: 'auto' }}>
             <div style={{ fontSize: '2rem', marginBottom: '12px' }}>📖</div>
@@ -155,9 +155,10 @@ export default function LessonPanel({ domain }) {
             {/* Assignment — 1/3 */}
             <div style={{
               flex: '0 0 35%',
-              overflow: 'hidden',
+              overflowY: 'auto',
               display: 'flex',
               flexDirection: 'column',
+              minHeight: 0,
             }}>
               <AssignmentPanel
                 lesson={activeLesson}
@@ -184,6 +185,7 @@ export default function LessonPanel({ domain }) {
         background: 'var(--gray-100)',
         display: 'flex', flexDirection: 'column',
         overflowY: 'auto',
+        flexShrink: 0,                  // prevents it collapsing
       }}>
         <div style={{
           padding: '12px 16px',
