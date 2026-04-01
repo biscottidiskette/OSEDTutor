@@ -16,8 +16,9 @@ class DomainUpdate(BaseModel):
 
 
 class DomainResponse(BaseModel):
-    id: int
-    name: str
-    description: Optional[str]
-    sort_order: int
-    created_at: datetime
+    id:           int
+    name:         str
+    description:  Optional[str]
+    sort_order:   int
+    lesson_count: int = 0
+    created_at:   datetime

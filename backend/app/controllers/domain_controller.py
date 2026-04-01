@@ -4,9 +4,14 @@ from app.models.domain import DomainCreate, DomainUpdate, DomainResponse
 
 
 async def list_domains(db: DatabaseService) -> list[DomainResponse]:
-    rows = await db.fetchall(
-        "SELECT * FROM domains ORDER BY sort_order ASC, name ASC"
-    )
+    rows = await db.fetchall("""
+        SELECT d.*,
+               COUNT(l.id) as lesson_count
+        FROM domains d
+        LEFT JOIN lessons l ON l.domain_id = d.id
+        GROUP BY d.id
+        ORDER BY d.sort_order ASC, d.name ASC
+    """)
     return [DomainResponse(**r) for r in rows]
 
 

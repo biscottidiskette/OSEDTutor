@@ -41,16 +41,25 @@ export default function Dashboard({ domains }) {
           <h2 style={{ marginBottom: '16px' }}>Domains</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {domains.map(d => (
-              <div key={d.id} className="card">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 style={{ marginBottom: '4px' }}>{d.name}</h3>
-                    {d.description && (
-                      <p className="text-sm text-muted">{d.description}</p>
-                    )}
-                  </div>
-                  <span className="badge badge-todo">0 lessons</span>
+              <div key={d.id} style={{
+                background: 'var(--white)',
+                borderRadius: 'var(--radius-lg)',
+                padding: '20px',
+                border: '1.5px solid var(--gray-200)',
+                boxShadow: 'var(--shadow)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}>
+                <div>
+                  <h3 style={{ marginBottom: '4px' }}>{d.name}</h3>
+                  {d.description && (
+                    <p className="text-sm text-muted">{d.description}</p>
+                  )}
                 </div>
+                <span className="badge badge-neutral" style={{ whiteSpace: 'nowrap' }}>
+                  {d.lesson_count ?? 0} lessons
+                </span>
               </div>
             ))}
           </div>
