@@ -5,10 +5,9 @@ from app.controllers.chat_controller import (
 )
 from app.models.chat import ChatRequest
 from app.services.llm.factory import get_llm_service
-import json
 
-router   = APIRouter()
-llm      = get_llm_service()
+router = APIRouter()
+llm    = get_llm_service()
 
 
 def db(request: Request):
@@ -36,16 +35,13 @@ async def post_chat(
     collected = []
 
     async def streamer():
-        # Build full messages list: history + current user message
         messages = history + [{"role": "user", "content": body.message}]
 
-        # Stream using multi-turn history
-        stream = await llm.stream_with_history(system_prompt, messages)
-        async for chunk in stream:
+        # No await — async_generator is iterated directly
+        async for chunk in llm.stream_with_history(system_prompt, messages):
             collected.append(chunk)
             yield chunk
 
-        # Persist assistant response after stream completes
         await save_assistant_message(session_id, "".join(collected), db(request))
 
     return StreamingResponse(streamer(), media_type="text/plain")
