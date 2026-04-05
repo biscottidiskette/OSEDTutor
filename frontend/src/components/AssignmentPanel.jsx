@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { getAssignment, submitAssignment } from '../api/assignments'
+import GradingModal from './GradingModal'
 
 const TYPE_LABELS = {
   script:    'Python Script',
@@ -67,16 +68,18 @@ export default function AssignmentPanel({ lesson, onGraded }) {
 
   return (
     <div style={{
-      background: 'var(--white)',
-      display: 'flex',
+      background:    'var(--white)',
+      display:       'flex',
       flexDirection: 'column',
     }}>
+      <GradingModal visible={submitting} />
+
       {/* Panel header */}
       <div style={{
-        padding: '8px 24px',
+        padding:      '8px 24px',
         borderBottom: '1px solid var(--gray-200)',
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        flexShrink: 0,
+        display:      'flex', alignItems: 'center', justifyContent: 'space-between',
+        flexShrink:   0,
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <h3 style={{ fontSize: '0.75rem', textTransform: 'uppercase',
@@ -85,7 +88,7 @@ export default function AssignmentPanel({ lesson, onGraded }) {
           </h3>
           {assignment && (
             <span className="badge badge-info" style={{ fontSize: '0.7rem' }}>
-              {typeLabel}
+              {TYPE_LABELS[assignment.assignment_type] ?? 'Assignment'}
             </span>
           )}
         </div>
