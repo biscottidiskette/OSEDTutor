@@ -58,7 +58,7 @@ export default function App() {
           {loading && <p className="text-muted">Loading...</p>}
           {error   && <p style={{ color: 'var(--danger)' }}>API error: {error}</p>}
           {!loading && !error && view === 'dashboard' && (
-            <Dashboard domains={domains} />
+            <Dashboard />
           )}
           {!loading && !error && view === 'lesson' && (
             <LessonPanel domain={activeDomain} />
