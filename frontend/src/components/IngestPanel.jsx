@@ -1,25 +1,37 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { ingestClassPDF, ingestHTML, ingestBookPDF } from '../api/ingest'
 
 const TABS = ['Class PDF', 'HTML Paste', 'Book PDF']
+const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
 export default function IngestPanel({ domains, activeDomain, activeLesson }) {
-  const [tab,        setTab]        = useState(0)
-  const [status,     setStatus]     = useState(null)
-  const [running,    setRunning]    = useState(false)
-  const [progress,   setProgress]   = useState('')
+  const [tab,      setTab]      = useState(0)
+  const [status,   setStatus]   = useState(null)
+  const [running,  setRunning]  = useState(false)
+  const [progress, setProgress] = useState('')
 
   // Class PDF state
   const [classDomainId, setClassDomainId] = useState(activeDomain?.id ?? '')
   const [classFile,     setClassFile]     = useState(null)
 
   // HTML state
-  const [htmlLessonId, setHtmlLessonId] = useState(activeLesson?.id ?? '')
-  const [htmlContent,  setHtmlContent]  = useState('')
+  const [htmlDomainId,  setHtmlDomainId]  = useState('')
+  const [htmlLessons,   setHtmlLessons]   = useState([])
+  const [htmlLessonId,  setHtmlLessonId]  = useState(activeLesson?.id ?? '')
+  const [htmlContent,   setHtmlContent]   = useState('')
 
   // Book PDF state
   const [bookDomainId, setBookDomainId] = useState(activeDomain?.id ?? '')
   const [bookFile,     setBookFile]     = useState(null)
+
+  // Load lessons when HTML domain changes
+  useEffect(() => {
+    if (!htmlDomainId) { setHtmlLessons([]); return }
+    fetch(`${API_BASE}/api/domains/${htmlDomainId}/lessons`)
+      .then(r => r.json())
+      .then(setHtmlLessons)
+      .catch(() => setHtmlLessons([]))
+  }, [htmlDomainId])
 
   function reset() {
     setStatus(null)
@@ -84,8 +96,12 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
       </p>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '4px', marginBottom: '24px',
-        borderBottom: '2px solid var(--gray-200)' }}>
+      <div style={{
+        display:      'flex',
+        gap:          '4px',
+        marginBottom: '24px',
+        borderBottom: '2px solid var(--gray-200)',
+      }}>
         {TABS.map((t, i) => (
           <button
             key={t}
@@ -97,7 +113,9 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               cursor:       'pointer',
               fontWeight:   tab === i ? 700 : 400,
               color:        tab === i ? 'var(--amber)' : 'var(--text-muted)',
-              borderBottom: tab === i ? '2px solid var(--amber)' : '2px solid transparent',
+              borderBottom: tab === i
+                ? '2px solid var(--amber)'
+                : '2px solid transparent',
               marginBottom: '-2px',
               fontSize:     '0.9rem',
               fontFamily:   'inherit',
@@ -108,7 +126,7 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
         ))}
       </div>
 
-      {/* Class PDF */}
+      {/* ── Class PDF ── */}
       {tab === 0 && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
@@ -118,6 +136,7 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               by heading. Lesson cache is overwritten after augmentation.
             </p>
           </div>
+
           <div className="flex-col gap-2">
             <label>Target domain</label>
             <select
@@ -129,6 +148,7 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               {domainOptions}
             </select>
           </div>
+
           <div className="flex-col gap-2">
             <label>PDF file</label>
             <input
@@ -139,12 +159,16 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               style={{ padding: '6px' }}
             />
           </div>
+
           {status && (
-            <p style={{ color: status.startsWith('Error') ? 'var(--danger)' : 'var(--success)',
-              fontSize: '0.85rem' }}>
+            <p style={{
+              color:    status.startsWith('Error') ? 'var(--danger)' : 'var(--success)',
+              fontSize: '0.85rem',
+            }}>
               {status}
             </p>
           )}
+
           <button
             className="btn btn-primary"
             onClick={handleClassPDF}
@@ -155,7 +179,7 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
         </div>
       )}
 
-      {/* HTML Paste */}
+      {/* ── HTML Paste ── */}
       {tab === 1 && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
@@ -165,32 +189,63 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               Tags are stripped and the text augments the selected lesson.
             </p>
           </div>
+
           <div className="flex-col gap-2">
-            <label>Target lesson ID</label>
-            <input
-              type="number"
-              className="input"
-              placeholder="Lesson ID (visible in the URL or lesson panel)"
+            <label>Domain</label>
+            <select
+              className="input select"
+              value={htmlDomainId}
+              onChange={e => {
+                setHtmlDomainId(e.target.value)
+                setHtmlLessonId('')
+              }}
+            >
+              <option value="">Select domain...</option>
+              {domainOptions}
+            </select>
+          </div>
+
+          <div className="flex-col gap-2">
+            <label>Target lesson</label>
+            <select
+              className="input select"
               value={htmlLessonId}
               onChange={e => setHtmlLessonId(e.target.value)}
-            />
+              disabled={!htmlLessons.length}
+            >
+              <option value="">
+                {htmlDomainId ? 'Select lesson...' : 'Select a domain first'}
+              </option>
+              {htmlLessons.map(l => (
+                <option key={l.id} value={l.id}>{l.title}</option>
+              ))}
+            </select>
           </div>
+
           <div className="flex-col gap-2">
             <label>HTML content</label>
             <textarea
               className="input"
-              style={{ minHeight: '200px', fontFamily: 'monospace', fontSize: '0.82rem' }}
+              style={{
+                minHeight:  '200px',
+                fontFamily: 'monospace',
+                fontSize:   '0.82rem',
+              }}
               placeholder="Paste HTML here..."
               value={htmlContent}
               onChange={e => setHtmlContent(e.target.value)}
             />
           </div>
+
           {status && (
-            <p style={{ color: status.startsWith('Error') ? 'var(--danger)' : 'var(--success)',
-              fontSize: '0.85rem' }}>
+            <p style={{
+              color:    status.startsWith('Error') ? 'var(--danger)' : 'var(--success)',
+              fontSize: '0.85rem',
+            }}>
               {status}
             </p>
           )}
+
           <button
             className="btn btn-primary"
             onClick={handleHTML}
@@ -201,18 +256,19 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
         </div>
       )}
 
-      {/* Book PDF */}
+      {/* ── Book PDF ── */}
       {tab === 2 && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
             <h3 style={{ marginBottom: '4px' }}>Book PDF</h3>
             <p className="text-sm text-muted">
-              Upload a full book (Shellcoder's Handbook, Hacking: The Art of Exploitation, etc).
-              Smart chunking splits the text without breaking context windows.
-              Each chunk is routed to the most relevant lesson via LLM.
-              This may take several minutes.
+              Upload a full book (Shellcoder's Handbook, Hacking: The Art of
+              Exploitation, etc). Smart chunking splits the text without breaking
+              context windows. Each chunk is routed to the most relevant lesson
+              via LLM. This may take several minutes.
             </p>
           </div>
+
           <div className="flex-col gap-2">
             <label>Target domain</label>
             <select
@@ -224,6 +280,7 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               {domainOptions}
             </select>
           </div>
+
           <div className="flex-col gap-2">
             <label>PDF file</label>
             <input
@@ -234,26 +291,31 @@ export default function IngestPanel({ domains, activeDomain, activeLesson }) {
               style={{ padding: '6px' }}
             />
           </div>
+
           {progress && (
             <pre style={{
-              background:  'var(--brown)',
-              color:       'var(--cream)',
-              padding:     '12px',
-              borderRadius:'var(--radius)',
-              fontSize:    '0.8rem',
-              maxHeight:   '200px',
-              overflowY:   'auto',
-              whiteSpace:  'pre-wrap',
+              background:   'var(--brown)',
+              color:        'var(--cream)',
+              padding:      '12px',
+              borderRadius: 'var(--radius)',
+              fontSize:     '0.8rem',
+              maxHeight:    '200px',
+              overflowY:    'auto',
+              whiteSpace:   'pre-wrap',
             }}>
               {progress}
             </pre>
           )}
+
           {status && (
-            <p style={{ color: status.startsWith('Error') ? 'var(--danger)' : 'var(--success)',
-              fontSize: '0.85rem' }}>
+            <p style={{
+              color:    status.startsWith('Error') ? 'var(--danger)' : 'var(--success)',
+              fontSize: '0.85rem',
+            }}>
               {status}
             </p>
           )}
+
           <button
             className="btn btn-primary"
             onClick={handleBookPDF}
