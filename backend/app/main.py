@@ -30,7 +30,6 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://192.168.20.8:5173",  # VM's LAN IP
         "http://127.0.0.1:5173",
     ],
     allow_credentials=True,
